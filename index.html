@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SINAN LAB | Ultra</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<header class="navbar">
+
+    <div class="logo">SINAN<span>LAB</span></div>
+
+    <nav>
+        <a href="#home">Start</a>
+        <a href="#features">Features</a>
+        <a href="#download">Download</a>
+    </nav>
+
+    <button class="nav-button" onclick="showLogin()">
+        ANMELDEN
+    </button>
+
+</header>
+
+
+<section class="hero" id="home">
+
+    <div class="hero-badge">
+        NEXT GENERATION ARTIFICIAL INTELLIGENCE
+    </div>
+
+    <h1>
+        WELCOME TO<br>
+        <span>SINAN LAB</span>
+    </h1>
+
+    <p>
+        Innovation. Technology. Artificial Intelligence.
+    </p>
+
+    <div class="hero-buttons">
+
+        <button onclick="showLogin()">
+            SINAN.AI STARTEN
+        </button>
+
+        <a href="#download" class="secondary-button">
+            DOWNLOAD
+        </a>
+
+    </div>
+
+</section>
+
+
+<section class="features" id="features">
+
+    <h2>UNSERE TECHNOLOGIE</h2>
+
+    <div class="feature-grid">
+
+        <div class="feature-card">
+            <div class="feature-icon">AI</div>
+            <h3>SINAN.AI</h3>
+            <p>Dein persönlicher KI-Assistent.</p>
+        </div>
+
+        <div class="feature-card">
+            <div class="feature-icon">01</div>
+            <h3>INNOVATION</h3>
+            <p>Moderne Technologie und neue Ideen.</p>
+        </div>
+
+        <div class="feature-card">
+            <div class="feature-icon">ULTRA</div>
+            <h3>PERFORMANCE</h3>
+            <p>Eine Plattform für deine Projekte.</p>
+        </div>
+
+    </div>
+
+</section>
+
+
+<section class="download-section" id="download">
+
+    <div class="download-card">
+
+        <div class="hero-badge">WINDOWS APPLICATION</div>
+
+        <h2>SINAN.AI</h2>
+
+        <p>
+            Installiere deinen persönlichen KI-Assistenten
+            auf deinem Windows-PC.
+        </p>
+
+        <a
+            href="/downloads/SINAN.AI-Setup.exe"
+            class="download-button"
+        >
+            SINAN.AI INSTALLIEREN
+        </a>
+
+        <small>
+            Die Installationsdatei wird veröffentlicht,
+            sobald die Windows-Version fertig ist.
+        </small>
+
+    </div>
+
+</section>
+
+
+<!-- LOGIN -->
+
+<div class="modal hidden" id="loginModal">
+
+    <div class="modal-box">
+
+        <button class="close-button" onclick="closeLogin()">×</button>
+
+        <div class="logo modal-logo">
+            SINAN<span>LAB</span>
+        </div>
+
+        <h2 id="formTitle">WILLKOMMEN ZURÜCK</h2>
+
+        <p>Melde dich bei deinem Konto an.</p>
+
+        <input
+            id="username"
+            placeholder="Benutzername"
+            autocomplete="username"
+        >
+
+        <input
+            id="password"
+            type="password"
+            placeholder="Passwort"
+            autocomplete="current-password"
+        >
+
+        <button class="login-button" onclick="login()">
+            ANMELDEN
+        </button>
+
+        <button class="register-button" onclick="register()">
+            KONTO ERSTELLEN
+        </button>
+
+        <p id="message"></p>
+
+    </div>
+
+</div>
+
+
+<!-- DASHBOARD -->
+
+<section class="dashboard hidden" id="dashboard">
+
+    <div class="dashboard-header">
+
+        <div>
+            <div class="logo">SINAN<span>LAB</span></div>
+            <p id="welcomeText"></p>
+        </div>
+
+        <button onclick="logout()" class="logout-button">
+            ABMELDEN
+        </button>
+
+    </div>
+
+    <div class="ai-panel">
+
+        <div class="ai-title">
+            <div class="ai-status"></div>
+            SINAN.AI
+        </div>
+
+        <div id="chatMessages" class="chat-messages">
+            <div class="bot-message">
+                Hallo! Ich bin SINAN.AI. Wie kann ich dir helfen?
+            </div>
+        </div>
+
+        <div class="chat-input">
+
+            <input
+                id="chatInput"
+                placeholder="Schreibe eine Nachricht..."
+            >
+
+            <button onclick="sendChat()">SENDEN</button>
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<footer>
+    SINAN LAB © 2026 | POWERED BY TECHNOLOGY
+</footer>
+
+
+<script src="script.js"></script>
+
+</body>
+</html>
