@@ -1,23 +1,29 @@
+import os
 import json
 import sqlite3
 import hashlib
 import secrets
 import urllib.request
 import urllib.error
+
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from http.cookies import SimpleCookie
 from urllib.parse import unquote
 
 # =====================================
-# SINAN LAB ULTRA SERVER
+# SINAN LAB ULTRA - RENDER VERSION
 # =====================================
 
 HOST = "0.0.0.0"
-PORT = 8765
+PORT = int(os.environ.get("PORT", "8765"))
 
-MODEL = "qwen2.5:3b"
-OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
+MODEL = os.environ.get("MODEL", "qwen2.5:3b")
+
+OLLAMA_URL = os.environ.get(
+    "OLLAMA_URL",
+    "http://127.0.0.1:11434/api/chat"
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE = BASE_DIR / "sinan_lab.db"
@@ -30,7 +36,6 @@ sessions = {}
 
 def database_setup():
     with sqlite3.connect(DATABASE) as db:
-
         db.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 username TEXT PRIMARY KEY,
@@ -50,12 +55,7 @@ def hash_password(password, salt):
 
 
 def get_user(token):
-    username = sessions.get(token)
-
-    if not username:
-        return None
-
-    return username
+    return sessions.get(token)
 
 
 # =====================================
@@ -81,8 +81,8 @@ class Handler(BaseHTTPRequestHandler):
     def get_body(self):
         length = int(self.headers.get("Content-Length", 0))
 
-        if length > 100000:
-            raise ValueError("Anfrage zu groß.")
+        if length <= 0 or length > 100000:
+            raise ValueError("Ungültige Anfragegröße.")
 
         return json.loads(self.rfile.read(length))
 
@@ -103,13 +103,24 @@ class Handler(BaseHTTPRequestHandler):
             "Content-Type",
             "application/json; charset=utf-8"
         )
+
+        secure = "; Secure" if os.environ.get("RENDER") else ""
+
         self.send_header(
             "Set-Cookie",
-            f"sinan_session={token}; HttpOnly; SameSite=Strict; Path=/"
+            f"sinan_session={token}; HttpOnly; "
+            f"SameSite=Strict; Path=/{secure}"
         )
+
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
+
         self.wfile.write(body)
+
+    # =================================
+    # POST
+    # =================================
 
     def do_POST(self):
 
@@ -122,6 +133,12 @@ class Handler(BaseHTTPRequestHandler):
 
                 username = data.get("username", "").strip()
                 password = data.get("password", "")
+
+                if not isinstance(username, str):
+                    raise ValueError("Ungültiger Benutzername.")
+
+                if not isinstance(password, str):
+                    raise ValueError("Ungültiges Passwort.")
 
                 if len(username) < 3 or len(username) > 30:
                     self.send_json(400, {
@@ -136,7 +153,6 @@ class Handler(BaseHTTPRequestHandler):
                     return
 
                 salt = secrets.token_hex(16)
-
                 password_hash = hash_password(password, salt)
 
                 try:
@@ -206,7 +222,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header(
                     "Set-Cookie",
-                    "sinan_session=; Max-Age=0; HttpOnly; Path=/; SameSite=Strict"
+                    "sinan_session=; Max-Age=0; "
+                    "HttpOnly; Path=/; SameSite=Strict"
                 )
                 self.send_header(
                     "Content-Type",
@@ -241,10 +258,16 @@ class Handler(BaseHTTPRequestHandler):
                     return
 
                 for message in messages:
+
                     if (
                         not isinstance(message, dict)
-                        or message.get("role") not in ("user", "assistant")
-                        or not isinstance(message.get("content"), str)
+                        or message.get("role") not in (
+                            "user",
+                            "assistant"
+                        )
+                        or not isinstance(
+                            message.get("content"), str
+                        )
                         or len(message["content"]) > 10000
                     ):
                         self.send_json(400, {
@@ -284,7 +307,10 @@ class Handler(BaseHTTPRequestHandler):
 
         except urllib.error.URLError:
             self.send_json(503, {
-                "error": "KI-Server ist momentan nicht erreichbar."
+                "error": (
+                    "KI-Dienst nicht erreichbar. "
+                    "Der Online-KI-Dienst muss noch eingerichtet werden."
+                )
             })
 
         except Exception as error:
@@ -295,10 +321,17 @@ class Handler(BaseHTTPRequestHandler):
             })
 
     # =================================
-    # SESSION PRÜFEN
+    # GET
     # =================================
 
     def do_GET(self):
+
+        if self.path == "/health":
+            self.send_json(200, {
+                "status": "online",
+                "project": "SINAN LAB"
+            })
+            return
 
         if self.path == "/api/me":
 
@@ -322,7 +355,9 @@ class Handler(BaseHTTPRequestHandler):
         if requested == "/":
             requested = "/index.html"
 
-        file_path = (BASE_DIR / requested.lstrip("/")).resolve()
+        file_path = (
+            BASE_DIR / requested.lstrip("/")
+        ).resolve()
 
         if not file_path.is_relative_to(BASE_DIR):
             self.send_error(403)
@@ -365,8 +400,8 @@ if __name__ == "__main__":
     print("================================")
     print("       SINAN LAB ULTRA")
     print("================================")
-    print("Server: http://127.0.0.1:8765")
-    print("KI: " + MODEL)
+    print("Port:", PORT)
+    print("KI-Modell:", MODEL)
     print("================================")
 
     server = ThreadingHTTPServer(
