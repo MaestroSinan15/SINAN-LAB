@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="de">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -20,6 +19,7 @@
         <a href="#home">Start</a>
         <a href="#features">Features</a>
         <a href="#download">Download</a>
+        <a href="#updates">Updates</a>
     </nav>
 
     <button class="nav-button" onclick="showLogin()">
@@ -27,6 +27,9 @@
     </button>
 
 </header>
+
+
+<div id="siteNotice" class="site-notice hidden"></div>
 
 
 <section class="hero" id="home">
@@ -88,6 +91,8 @@
 </section>
 
 
+<!-- DOWNLOAD -->
+
 <section class="download-section" id="download">
 
     <div class="download-card">
@@ -101,10 +106,8 @@
             auf deinem Windows-PC.
         </p>
 
-        <a
-            href="/downloads/SINAN.AI-Setup.exe"
-            class="download-button"
-        >
+        <a href="/downloads/SINAN.AI-Setup.exe"
+           class="download-button">
             SINAN.AI INSTALLIEREN
         </a>
 
@@ -112,6 +115,26 @@
             Die Installationsdatei wird veröffentlicht,
             sobald die Windows-Version fertig ist.
         </small>
+
+    </div>
+
+</section>
+
+
+<!-- UPDATE CENTER -->
+
+<section class="features" id="updates">
+
+    <h2>SINAN LAB UPDATE CENTER</h2>
+
+    <p>Hier findest du die neuesten veröffentlichten Updates.</p>
+
+    <div id="updatesList" class="feature-grid">
+
+        <div class="feature-card">
+            <h3>UPDATES</h3>
+            <p>Updates werden geladen...</p>
+        </div>
 
     </div>
 
@@ -162,7 +185,7 @@
 </div>
 
 
-<!-- USER DASHBOARD -->
+<!-- DASHBOARD -->
 
 <section class="dashboard hidden" id="dashboard">
 
@@ -180,19 +203,196 @@
     </div>
 
 
+    <!-- BENUTZER UPGRADE STATUS -->
+
+    <div class="control-card" id="accountStatus">
+
+        <h3>DEIN ACCOUNT</h3>
+
+        <p>
+            Upgrade-Status:
+            <strong id="userUpgradeStatus">Wird geladen...</strong>
+        </p>
+
+        <p id="userVersionStatus"></p>
+
+    </div>
+
+
+    <!-- CREATOR CONTROL PANEL -->
+
+    <div class="creator-panel hidden" id="creatorPanel">
+
+        <div class="panel-heading">
+
+            <div>
+                <h2>CREATOR CONTROL PANEL</h2>
+                <p>Verwalte deine SINAN-LAB-Plattform.</p>
+            </div>
+
+            <button onclick="loadCreatorPanel()">
+                AKTUALISIEREN
+            </button>
+
+        </div>
+
+
+        <div class="control-grid">
+
+            <!-- WEBSITE -->
+
+            <div class="control-card">
+
+                <h3>WEBSITE STEUERUNG</h3>
+
+                <label class="toggle-row">
+                    Website sperren
+                    <input type="checkbox" id="siteLocked">
+                </label>
+
+                <label class="toggle-row">
+                    Wartungsmodus
+                    <input type="checkbox" id="maintenance">
+                </label>
+
+                <label class="toggle-row">
+                    Ultimate-Modus
+                    <input type="checkbox" id="ultimateMode">
+                </label>
+
+            </div>
+
+
+            <!-- EINSTELLUNGEN -->
+
+            <div class="control-card">
+
+                <h3>PLATTFORM EINSTELLUNGEN</h3>
+
+                <label>Ankündigung</label>
+
+                <textarea
+                    id="announcement"
+                    rows="3"
+                    placeholder="Deine Ankündigung..."
+                ></textarea>
+
+                <label>Version</label>
+
+                <input
+                    id="siteVersion"
+                    placeholder="1.0.0"
+                >
+
+                <button onclick="saveCreatorSettings()">
+                    EINSTELLUNGEN SPEICHERN
+                </button>
+
+            </div>
+
+        </div>
+
+
+        <!-- BENUTZERVERWALTUNG -->
+
+        <div class="control-card users-card">
+
+            <div class="users-heading">
+
+                <h3>BENUTZERVERWALTUNG</h3>
+
+                <span id="userCount">0 Benutzer</span>
+
+            </div>
+
+            <div id="userList" class="user-list">
+
+                <p>Benutzer werden geladen...</p>
+
+            </div>
+
+        </div>
+
+
+        <!-- UPDATE VERWALTUNG -->
+
+        <div class="control-card">
+
+            <h3>UPDATE VERWALTUNG</h3>
+
+            <p>Veröffentliche neue Versionen für deine Benutzer.</p>
+
+            <label>Version</label>
+
+            <input
+                id="updateVersion"
+                placeholder="z. B. 1.1.0"
+            >
+
+            <label>Beschreibung</label>
+
+            <textarea
+                id="updateDescription"
+                rows="3"
+                placeholder="Was ist neu?"
+            ></textarea>
+
+            <label>EXE- oder ZIP-Datei auswählen</label>
+
+            <input
+                id="updateFile"
+                type="file"
+                accept=".exe,.zip"
+            >
+
+            <button
+                id="uploadUpdateButton"
+                onclick="uploadUpdate()"
+            >
+                UPDATE VERÖFFENTLICHEN
+            </button>
+
+            <p id="uploadMessage"></p>
+
+        </div>
+
+
+        <!-- VERÖFFENTLICHTE UPDATES -->
+
+        <div class="control-card">
+
+            <h3>VERÖFFENTLICHTE UPDATES</h3>
+
+            <div id="adminUpdatesList">
+                <p>Updates werden geladen...</p>
+            </div>
+
+        </div>
+
+
+        <p id="creatorMessage"></p>
+
+    </div>
+
+
     <!-- SINAN AI -->
 
     <div class="ai-panel">
 
         <div class="ai-title">
+
             <div class="ai-status"></div>
+
             SINAN.AI
+
         </div>
 
         <div id="chatMessages" class="chat-messages">
+
             <div class="bot-message">
                 Hallo! Ich bin SINAN.AI. Wie kann ich dir helfen?
             </div>
+
         </div>
 
         <div class="chat-input">
@@ -202,151 +402,19 @@
                 placeholder="Schreibe eine Nachricht..."
             >
 
-            <button onclick="sendChat()">SENDEN</button>
+            <button onclick="sendChat()">
+                SENDEN
+            </button>
 
         </div>
 
     </div>
 
-
-    <!-- CREATOR DASHBOARD: NUR FÜR CREATOR -->
-
-    <section id="creatorDashboard" class="hidden">
-
-        <div class="dashboard-header">
-            <div>
-                <div class="logo">SINAN<span>LAB</span> CREATOR</div>
-                <p>Administration und Plattformverwaltung</p>
-            </div>
-
-            <button onclick="loadCreatorDashboard()">
-                AKTUALISIEREN
-            </button>
-        </div>
-
-
-        <!-- ÜBERSICHT -->
-
-        <div class="feature-grid">
-
-            <div class="feature-card">
-                <h3>BENUTZER</h3>
-                <p id="userCount">0</p>
-            </div>
-
-            <div class="feature-card">
-                <h3>VERSION</h3>
-                <p id="currentVersion">1.0.0</p>
-            </div>
-
-            <div class="feature-card">
-                <h3>ULTIMATE MODE</h3>
-                <p id="ultimateStatus">AUS</p>
-            </div>
-
-        </div>
-
-
-        <!-- BENUTZERVERWALTUNG -->
-
-        <div class="feature-card">
-
-            <h2>BENUTZERVERWALTUNG</h2>
-
-            <p>Alle registrierten Benutzer</p>
-
-            <div id="userList">
-                Benutzer werden geladen ...
-            </div>
-
-        </div>
-
-
-        <!-- PLATTFORM EINSTELLUNGEN -->
-
-        <div class="feature-card">
-
-            <h2>PLATTFORM EINSTELLUNGEN</h2>
-
-            <label>
-                <input type="checkbox" id="siteLocked">
-                Website sperren
-            </label>
-
-            <br><br>
-
-            <label>
-                <input type="checkbox" id="maintenance">
-                Wartungsmodus
-            </label>
-
-            <br><br>
-
-            <label>
-                <input type="checkbox" id="ultimateMode">
-                Ultimate Mode
-            </label>
-
-            <br><br>
-
-            <button onclick="saveCreatorSettings()">
-                EINSTELLUNGEN SPEICHERN
-            </button>
-
-        </div>
-
-
-        <!-- ANKÜNDIGUNGEN -->
-
-        <div class="feature-card">
-
-            <h2>ANKÜNDIGUNGEN</h2>
-
-            <textarea
-                id="announcement"
-                placeholder="Nachricht für alle Benutzer ..."
-                maxlength="500"
-                rows="4"
-            ></textarea>
-
-            <br><br>
-
-            <button onclick="saveCreatorSettings()">
-                ANKÜNDIGUNG SPEICHERN
-            </button>
-
-        </div>
-
-
-        <!-- VERSION -->
-
-        <div class="feature-card">
-
-            <h2>VERSION UND UPDATES</h2>
-
-            <input
-                id="versionInput"
-                placeholder="Neue Version, z. B. 1.1.0"
-            >
-
-            <br><br>
-
-            <button onclick="saveCreatorSettings()">
-                VERSION SPEICHERN
-            </button>
-
-        </div>
-
-
-        <p id="creatorMessage"></p>
-
-    </section>
-
 </section>
 
 
 <footer>
-    SINAN LAB © 2026 | POWERED BY TECHNOLOGY
+    SINAN LAB © 2025  | POWERED BY HOME OF AI
 </footer>
 
 
