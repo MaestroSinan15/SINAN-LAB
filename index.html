@@ -162,7 +162,7 @@
 </div>
 
 
-<!-- DASHBOARD -->
+<!-- USER DASHBOARD -->
 
 <section class="dashboard hidden" id="dashboard">
 
@@ -178,6 +178,9 @@
         </button>
 
     </div>
+
+
+    <!-- SINAN AI -->
 
     <div class="ai-panel">
 
@@ -204,6 +207,140 @@
         </div>
 
     </div>
+
+
+    <!-- CREATOR DASHBOARD: NUR FÜR CREATOR -->
+
+    <section id="creatorDashboard" class="hidden">
+
+        <div class="dashboard-header">
+            <div>
+                <div class="logo">SINAN<span>LAB</span> CREATOR</div>
+                <p>Administration und Plattformverwaltung</p>
+            </div>
+
+            <button onclick="loadCreatorDashboard()">
+                AKTUALISIEREN
+            </button>
+        </div>
+
+
+        <!-- ÜBERSICHT -->
+
+        <div class="feature-grid">
+
+            <div class="feature-card">
+                <h3>BENUTZER</h3>
+                <p id="userCount">0</p>
+            </div>
+
+            <div class="feature-card">
+                <h3>VERSION</h3>
+                <p id="currentVersion">1.0.0</p>
+            </div>
+
+            <div class="feature-card">
+                <h3>ULTIMATE MODE</h3>
+                <p id="ultimateStatus">AUS</p>
+            </div>
+
+        </div>
+
+
+        <!-- BENUTZERVERWALTUNG -->
+
+        <div class="feature-card">
+
+            <h2>BENUTZERVERWALTUNG</h2>
+
+            <p>Alle registrierten Benutzer</p>
+
+            <div id="userList">
+                Benutzer werden geladen ...
+            </div>
+
+        </div>
+
+
+        <!-- PLATTFORM EINSTELLUNGEN -->
+
+        <div class="feature-card">
+
+            <h2>PLATTFORM EINSTELLUNGEN</h2>
+
+            <label>
+                <input type="checkbox" id="siteLocked">
+                Website sperren
+            </label>
+
+            <br><br>
+
+            <label>
+                <input type="checkbox" id="maintenance">
+                Wartungsmodus
+            </label>
+
+            <br><br>
+
+            <label>
+                <input type="checkbox" id="ultimateMode">
+                Ultimate Mode
+            </label>
+
+            <br><br>
+
+            <button onclick="saveCreatorSettings()">
+                EINSTELLUNGEN SPEICHERN
+            </button>
+
+        </div>
+
+
+        <!-- ANKÜNDIGUNGEN -->
+
+        <div class="feature-card">
+
+            <h2>ANKÜNDIGUNGEN</h2>
+
+            <textarea
+                id="announcement"
+                placeholder="Nachricht für alle Benutzer ..."
+                maxlength="500"
+                rows="4"
+            ></textarea>
+
+            <br><br>
+
+            <button onclick="saveCreatorSettings()">
+                ANKÜNDIGUNG SPEICHERN
+            </button>
+
+        </div>
+
+
+        <!-- VERSION -->
+
+        <div class="feature-card">
+
+            <h2>VERSION UND UPDATES</h2>
+
+            <input
+                id="versionInput"
+                placeholder="Neue Version, z. B. 1.1.0"
+            >
+
+            <br><br>
+
+            <button onclick="saveCreatorSettings()">
+                VERSION SPEICHERN
+            </button>
+
+        </div>
+
+
+        <p id="creatorMessage"></p>
+
+    </section>
 
 </section>
 
