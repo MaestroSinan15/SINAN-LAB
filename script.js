@@ -1,6 +1,6 @@
 // =====================================================
 // SINAN LAB ULTRA
-// LOGIN + OLLAMA + ULTIMATE + UPDATE CENTER
+// LOGIN + OLLAMA + FREE + ULTIMATE + UPDATE CENTER
 // =====================================================
 
 const API = "/api";
@@ -53,7 +53,11 @@ async function request(endpoint, method = "POST", data = {}) {
     }
 
     if (!response.ok || result.success === false) {
-        throw new Error(result.error || result.message || "Ein Fehler ist aufgetreten.");
+        throw new Error(
+            result.error ||
+            result.message ||
+            "Ein Fehler ist aufgetreten."
+        );
     }
 
     return result;
@@ -74,7 +78,7 @@ function closeLogin() {
 
 
 // =====================================================
-// BENUTZER REGISTRIEREN
+// REGISTRIEREN
 // =====================================================
 
 async function register() {
@@ -83,7 +87,8 @@ async function register() {
     const password = byId("password").value;
 
     if (!username || !password) {
-        byId("message").textContent = "Bitte alle Felder ausfüllen.";
+        byId("message").textContent =
+            "Bitte alle Felder ausfüllen.";
         return;
     }
 
@@ -95,7 +100,7 @@ async function register() {
         });
 
         byId("message").textContent =
-            result.message || "Konto erstellt! Du kannst dich jetzt anmelden.";
+            result.message || "Konto erstellt!";
 
     } catch (error) {
         byId("message").textContent = error.message;
@@ -113,20 +118,17 @@ async function login() {
     const password = byId("password").value;
 
     if (!username || !password) {
-        byId("message").textContent = "Bitte Benutzername und Passwort eingeben.";
+        byId("message").textContent =
+            "Bitte Benutzername und Passwort eingeben.";
         return;
     }
 
     try {
 
-        const result = await request("/login", "POST", {
+        await request("/login", "POST", {
             username,
             password
         });
-
-        if (result.success === false) {
-            throw new Error(result.error || "Login fehlgeschlagen.");
-        }
 
         await checkLogin();
 
@@ -139,7 +141,7 @@ async function login() {
 
 
 // =====================================================
-// LOGIN STATUS PRÜFEN
+// LOGIN STATUS
 // =====================================================
 
 async function checkLogin() {
@@ -149,11 +151,13 @@ async function checkLogin() {
         const result = await request("/me", "GET");
 
         if (!result.logged_in) {
+
             currentUser = null;
             isCreator = false;
             isUltimate = false;
 
             byId("dashboard").classList.add("hidden");
+
             return;
         }
 
@@ -255,13 +259,12 @@ async function logout() {
 
 
 // =====================================================
-// SINAN.AI CHAT - OLLAMA BLEIBT ERHALTEN
+// SINAN.AI CHAT - OLLAMA
 // =====================================================
 
 function addChatMessage(text, type) {
 
     const messages = byId("chatMessages");
-
     const message = document.createElement("div");
 
     message.className =
@@ -270,7 +273,6 @@ function addChatMessage(text, type) {
     message.textContent = text;
 
     messages.appendChild(message);
-
     messages.scrollTop = messages.scrollHeight;
 }
 
@@ -336,7 +338,9 @@ async function verifyCreator() {
 
         const result = await request("/me", "GET");
 
-        return Boolean(result.logged_in && result.is_creator);
+        return Boolean(
+            result.logged_in && result.is_creator
+        );
 
     } catch {
         return false;
@@ -357,7 +361,11 @@ async function loadCreatorPanel() {
 
     try {
 
-        const result = await request("/admin/overview", "POST", {});
+        const result = await request(
+            "/admin/overview",
+            "POST",
+            {}
+        );
 
         const settings = result.settings || {};
 
@@ -369,6 +377,12 @@ async function loadCreatorPanel() {
 
         byId("ultimateMode").checked =
             Boolean(settings.ultimate_mode);
+
+        // NEU: FREE-MODUS
+        if (byId("freeMode")) {
+            byId("freeMode").checked =
+                settings.free_mode !== false;
+        }
 
         byId("announcement").value =
             settings.announcement || "";
@@ -404,7 +418,8 @@ function renderUsers(users) {
         users.length + " Benutzer";
 
     if (users.length === 0) {
-        container.textContent = "Keine Benutzer vorhanden.";
+        container.textContent =
+            "Keine Benutzer vorhanden.";
         return;
     }
 
@@ -431,13 +446,23 @@ function renderUsers(users) {
             <div class="user-actions">
 
                 <button
-                    onclick="changeUltimate(${Number(user.id)}, ${user.is_ultimate ? "false" : "true"})">
-                    ${user.is_ultimate ? "ULTIMATE ENTZIEHEN" : "ULTIMATE GEBEN"}
+                    onclick="changeUltimate(
+                        ${Number(user.id)},
+                        ${user.is_ultimate ? "false" : "true"}
+                    )">
+                    ${user.is_ultimate
+                        ? "ULTIMATE ENTZIEHEN"
+                        : "ULTIMATE GEBEN"}
                 </button>
 
                 <button
-                    onclick="changeUserStatus(${Number(user.id)}, ${user.is_banned ? "false" : "true"})">
-                    ${user.is_banned ? "FREIGEBEN" : "SPERREN"}
+                    onclick="changeUserStatus(
+                        ${Number(user.id)},
+                        ${user.is_banned ? "false" : "true"}
+                    )">
+                    ${user.is_banned
+                        ? "FREIGEBEN"
+                        : "SPERREN"}
                 </button>
 
             </div>
@@ -459,13 +484,11 @@ async function changeUltimate(userId, enable) {
         return;
     }
 
-    const action = enable ? "enable" : "disable";
-
     try {
 
         await request("/admin/ultimate", "POST", {
             user_id: userId,
-            action
+            action: enable ? "enable" : "disable"
         });
 
         byId("creatorMessage").textContent =
@@ -524,26 +547,41 @@ async function saveCreatorSettings() {
 
     const settings = {
 
-        site_locked: byId("siteLocked").checked,
+        site_locked:
+            byId("siteLocked").checked,
 
-        maintenance: byId("maintenance").checked,
+        maintenance:
+            byId("maintenance").checked,
 
-        ultimate_mode: byId("ultimateMode").checked,
+        ultimate_mode:
+            byId("ultimateMode").checked,
 
-        announcement: byId("announcement").value,
+        // NEU: FREE-MODUS SPEICHERN
+        free_mode:
+            byId("freeMode")
+                ? byId("freeMode").checked
+                : true,
 
-        version: byId("siteVersion").value
+        announcement:
+            byId("announcement").value,
+
+        version:
+            byId("siteVersion").value.trim()
 
     };
 
     try {
 
-        await request("/admin/settings", "POST", settings);
+        await request(
+            "/admin/settings",
+            "POST",
+            settings
+        );
 
         byId("creatorMessage").textContent =
-            "Einstellungen gespeichert!";
+            "Alle Einstellungen wurden gespeichert!";
 
-        loadPublicStatus();
+        await loadPublicStatus();
 
     } catch (error) {
 
@@ -554,7 +592,7 @@ async function saveCreatorSettings() {
 
 
 // =====================================================
-// UPDATE CENTER - ÖFFENTLICHE UPDATES
+// ÖFFENTLICHE UPDATES
 // =====================================================
 
 async function loadUpdates() {
@@ -594,9 +632,7 @@ async function loadUpdates() {
 
                 <p>${escapeHTML(update.description)}</p>
 
-                <p>
-                    Datei: ${escapeHTML(update.filename)}
-                </p>
+                <p>DATEI: ${escapeHTML(update.filename)}</p>
 
                 <a
                     class="download-button"
@@ -633,7 +669,8 @@ async function uploadUpdate() {
 
     const fileInput = byId("updateFile");
     const version = byId("updateVersion").value.trim();
-    const description = byId("updateDescription").value.trim();
+    const description =
+        byId("updateDescription").value.trim();
 
     if (!version) {
         byId("uploadMessage").textContent =
@@ -682,22 +719,27 @@ async function uploadUpdate() {
 
     try {
 
-        const response = await fetch(API + "/admin/upload", {
-            method: "POST",
-            credentials: "same-origin",
-            body: formData
-        });
+        const response = await fetch(
+            API + "/admin/upload",
+            {
+                method: "POST",
+                credentials: "same-origin",
+                body: formData
+            }
+        );
 
         const result = await response.json();
 
         if (!response.ok || result.success === false) {
-            throw new Error(result.error || "Upload fehlgeschlagen.");
+            throw new Error(
+                result.error || "Upload fehlgeschlagen."
+            );
         }
 
         byId("uploadMessage").textContent =
             "Update erfolgreich veröffentlicht!";
 
-        byId("updateFile").value = "";
+        fileInput.value = "";
         byId("updateVersion").value = "";
         byId("updateDescription").value = "";
 
@@ -727,7 +769,8 @@ function renderAdminUpdates(updates) {
     container.innerHTML = "";
 
     if (updates.length === 0) {
-        container.textContent = "Noch keine Updates veröffentlicht.";
+        container.textContent =
+            "Noch keine Updates veröffentlicht.";
         return;
     }
 
@@ -739,11 +782,15 @@ function renderAdminUpdates(updates) {
 
         item.innerHTML = `
             <div>
-                <strong>Version ${escapeHTML(update.version)}</strong>
+                <strong>
+                    Version ${escapeHTML(update.version)}
+                </strong>
 
                 <p>${escapeHTML(update.filename)}</p>
 
-                <small>${escapeHTML(update.description)}</small>
+                <small>
+                    ${escapeHTML(update.description)}
+                </small>
             </div>
 
             <button onclick="deleteUpdate(${Number(update.id)})">
@@ -799,7 +846,10 @@ async function loadPublicStatus() {
 
     try {
 
-        const result = await request("/public-status", "GET");
+        const result = await request(
+            "/public-status",
+            "GET"
+        );
 
         const notice = byId("siteNotice");
 
@@ -808,7 +858,7 @@ async function loadPublicStatus() {
         let messages = [];
 
         if (result.maintenance) {
-            messages.push("Wartungsmodus aktiv.");
+            messages.push("Wartungsarbeiten aktiv.");
         }
 
         if (result.site_locked) {
@@ -837,7 +887,7 @@ async function loadPublicStatus() {
 
 
 // =====================================================
-// TASTATUREINGABE
+// START
 // =====================================================
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -856,24 +906,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (byId("chatInput")) {
 
-        byId("chatInput").addEventListener("keydown", event => {
-
-            if (event.key === "Enter") {
-                sendChat();
+        byId("chatInput").addEventListener(
+            "keydown",
+            event => {
+                if (event.key === "Enter") {
+                    sendChat();
+                }
             }
-
-        });
+        );
     }
 
     if (byId("password")) {
 
-        byId("password").addEventListener("keydown", event => {
-
-            if (event.key === "Enter") {
-                login();
+        byId("password").addEventListener(
+            "keydown",
+            event => {
+                if (event.key === "Enter") {
+                    login();
+                }
             }
-
-        });
+        );
     }
 
     loadPublicStatus();
