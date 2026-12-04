@@ -1,307 +1,409 @@
-// =====================================
-// SINAN LAB ULTRA - CREATOR EDITION
-// =====================================
-
-let chatHistory = [];
+// =====================================================
+// SINAN LAB ULTRA
+// LOGIN + OLLAMA + ULTIMATE + UPDATE CENTER
+// =====================================================
 
 const API = "/api";
 
+let chatHistory = [];
+let currentUser = null;
+let isCreator = false;
+let isUltimate = false;
 
-// =====================================
-// LOGIN FENSTER
-// =====================================
 
-function showLogin() {
-    document.getElementById("loginModal").classList.remove("hidden");
+// =====================================================
+// HILFSFUNKTIONEN
+// =====================================================
+
+function byId(id) {
+    return document.getElementById(id);
 }
 
-function closeLogin() {
-    document.getElementById("loginModal").classList.add("hidden");
+function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+    })[char]);
 }
 
+async function request(endpoint, method = "POST", data = {}) {
 
-// =====================================
-// MELDUNGEN
-// =====================================
-
-function showMessage(text, success = false) {
-    const message = document.getElementById("message");
-
-    message.textContent = text;
-    message.style.color = success ? "#80eea7" : "#ff7777";
-}
-
-
-// =====================================
-// API ANFRAGE
-// =====================================
-
-async function apiRequest(endpoint, data = {}) {
-    const response = await fetch(API + endpoint, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
+    const options = {
+        method,
         credentials: "same-origin",
-        body: JSON.stringify(data)
-    });
+        headers: {}
+    };
 
-    const result = await response.json();
+    if (method !== "GET") {
+        options.headers["Content-Type"] = "application/json";
+        options.body = JSON.stringify(data);
+    }
 
-    if (!response.ok) {
-        throw new Error(result.error || "Ein Fehler ist aufgetreten.");
+    const response = await fetch(API + endpoint, options);
+
+    let result;
+
+    try {
+        result = await response.json();
+    } catch {
+        throw new Error("Ungültige Serverantwort.");
+    }
+
+    if (!response.ok || result.success === false) {
+        throw new Error(result.error || result.message || "Ein Fehler ist aufgetreten.");
     }
 
     return result;
 }
 
 
-// =====================================
-// REGISTRIERUNG
-// =====================================
+// =====================================================
+// LOGIN MODAL
+// =====================================================
+
+function showLogin() {
+    byId("loginModal").classList.remove("hidden");
+}
+
+function closeLogin() {
+    byId("loginModal").classList.add("hidden");
+}
+
+
+// =====================================================
+// BENUTZER REGISTRIEREN
+// =====================================================
 
 async function register() {
-    const username = document.getElementById("username").value.trim();
-    const password = document.getElementById("password").value;
+
+    const username = byId("username").value.trim();
+    const password = byId("password").value;
+
+    if (!username || !password) {
+        byId("message").textContent = "Bitte alle Felder ausfüllen.";
+        return;
+    }
 
     try {
-        await apiRequest("/register", { username, password });
 
-        showMessage("Konto erfolgreich erstellt!", true);
+        const result = await request("/register", "POST", {
+            username,
+            password
+        });
+
+        byId("message").textContent =
+            result.message || "Konto erstellt! Du kannst dich jetzt anmelden.";
 
     } catch (error) {
-        showMessage(error.message);
+        byId("message").textContent = error.message;
     }
 }
 
 
-// =====================================
+// =====================================================
 // LOGIN
-// =====================================
+// =====================================================
 
 async function login() {
-    const username = document.getElementById("username").value.trim();
-    const password = document.getElementById("password").value;
+
+    const username = byId("username").value.trim();
+    const password = byId("password").value;
+
+    if (!username || !password) {
+        byId("message").textContent = "Bitte Benutzername und Passwort eingeben.";
+        return;
+    }
 
     try {
-        await apiRequest("/login", { username, password });
 
-        document.getElementById("loginModal").classList.add("hidden");
+        const result = await request("/login", "POST", {
+            username,
+            password
+        });
+
+        if (result.success === false) {
+            throw new Error(result.error || "Login fehlgeschlagen.");
+        }
 
         await checkLogin();
 
+        closeLogin();
+
     } catch (error) {
-        showMessage(error.message);
+        byId("message").textContent = error.message;
     }
 }
 
 
-// =====================================
-// LOGIN PRÜFEN
-// =====================================
+// =====================================================
+// LOGIN STATUS PRÜFEN
+// =====================================================
 
 async function checkLogin() {
+
     try {
-        const response = await fetch(API + "/me", {
-            credentials: "same-origin",
-            cache: "no-store"
-        });
 
-        if (!response.ok) return;
+        const result = await request("/me", "GET");
 
-        const data = await response.json();
+        if (!result.logged_in) {
+            currentUser = null;
+            isCreator = false;
+            isUltimate = false;
 
-        if (data.logged_in) {
-            showDashboard(data.username, data.is_creator);
+            byId("dashboard").classList.add("hidden");
+            return;
         }
 
+        currentUser = result.username;
+        isCreator = Boolean(result.is_creator);
+        isUltimate = Boolean(result.is_ultimate);
+
+        showDashboard();
+
     } catch (error) {
-        console.error(error);
+
+        console.error("Login-Prüfung:", error);
+
+        currentUser = null;
+        isCreator = false;
+        isUltimate = false;
+
+        byId("dashboard").classList.add("hidden");
     }
 }
 
 
-// =====================================
+// =====================================================
 // DASHBOARD
-// =====================================
+// =====================================================
 
-function showDashboard(username, isCreator = false) {
+function showDashboard() {
 
-    document.getElementById("home").classList.add("hidden");
-    document.getElementById("features").classList.add("hidden");
-    document.getElementById("download").classList.add("hidden");
+    byId("loginModal").classList.add("hidden");
+    byId("dashboard").classList.remove("hidden");
 
-    document.getElementById("dashboard").classList.remove("hidden");
+    byId("welcomeText").textContent =
+        "Willkommen, " + currentUser + "!";
 
-    document.getElementById("welcomeText").textContent =
-        "Angemeldet als " + username;
+    updateAccountStatus();
 
-    const creatorPanel = document.getElementById("creatorDashboard");
+    if (isCreator) {
+        byId("creatorPanel").classList.remove("hidden");
+        loadCreatorPanel();
+    } else {
+        byId("creatorPanel").classList.add("hidden");
+    }
 
-    creatorPanel.classList.add("hidden");
+    loadUpdates();
+}
 
-    chatHistory = [];
 
-    if (isCreator && username.toLowerCase() === "creator") {
-        creatorPanel.classList.remove("hidden");
-        loadCreatorDashboard();
+// =====================================================
+// ACCOUNT STATUS
+// =====================================================
+
+function updateAccountStatus() {
+
+    const status = byId("userUpgradeStatus");
+
+    if (!status) return;
+
+    if (isCreator) {
+        status.textContent = "CREATOR";
+    } else if (isUltimate) {
+        status.textContent = "ULTIMATE";
+    } else {
+        status.textContent = "FREE";
+    }
+
+    if (byId("userVersionStatus")) {
+        byId("userVersionStatus").textContent =
+            "Angemeldet als: " + currentUser;
     }
 }
 
 
-// =====================================
+// =====================================================
 // LOGOUT
-// =====================================
+// =====================================================
 
 async function logout() {
 
     try {
-        await apiRequest("/logout");
+        await request("/logout", "POST", {});
     } catch (error) {
         console.error(error);
     }
 
+    currentUser = null;
+    isCreator = false;
+    isUltimate = false;
     chatHistory = [];
 
-    document.getElementById("dashboard").classList.add("hidden");
-    document.getElementById("creatorDashboard").classList.add("hidden");
+    byId("dashboard").classList.add("hidden");
+    byId("creatorPanel").classList.add("hidden");
 
-    document.getElementById("home").classList.remove("hidden");
-    document.getElementById("features").classList.remove("hidden");
-    document.getElementById("download").classList.remove("hidden");
+    byId("chatMessages").innerHTML = `
+        <div class="bot-message">
+            Hallo! Ich bin SINAN.AI. Wie kann ich dir helfen?
+        </div>
+    `;
 }
 
 
-// =====================================
-// CHAT
-// =====================================
+// =====================================================
+// SINAN.AI CHAT - OLLAMA BLEIBT ERHALTEN
+// =====================================================
+
+function addChatMessage(text, type) {
+
+    const messages = byId("chatMessages");
+
+    const message = document.createElement("div");
+
+    message.className =
+        type === "user" ? "user-message" : "bot-message";
+
+    message.textContent = text;
+
+    messages.appendChild(message);
+
+    messages.scrollTop = messages.scrollHeight;
+}
+
 
 async function sendChat() {
 
-    const input = document.getElementById("chatInput");
+    const input = byId("chatInput");
     const text = input.value.trim();
 
     if (!text) return;
 
+    if (!currentUser) {
+        addChatMessage("Bitte melde dich zuerst an.", "bot");
+        return;
+    }
+
     input.value = "";
 
-    const messages = document.getElementById("chatMessages");
-
-    const userMessage = document.createElement("div");
-    userMessage.className = "user-message";
-    userMessage.textContent = text;
-
-    messages.appendChild(userMessage);
+    addChatMessage(text, "user");
 
     chatHistory.push({
         role: "user",
         content: text
     });
 
-    const loading = document.createElement("div");
-    loading.className = "bot-message";
-    loading.textContent = "SINAN.AI denkt nach...";
-
-    messages.appendChild(loading);
-
-    messages.scrollTop = messages.scrollHeight;
-
     try {
 
-        const response = await fetch(API + "/chat", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                messages: chatHistory
-            })
+        const result = await request("/chat", "POST", {
+            messages: chatHistory
         });
 
-        const data = await response.json();
+        const answer =
+            result.reply ||
+            result.response ||
+            result.message ||
+            result.content ||
+            "Keine Antwort erhalten.";
 
-        if (!response.ok) {
-            throw new Error(data.error || "Serverfehler.");
-        }
-
-        loading.textContent = data.reply;
+        addChatMessage(answer, "bot");
 
         chatHistory.push({
             role: "assistant",
-            content: data.reply
+            content: answer
         });
 
     } catch (error) {
-        loading.textContent = "Fehler: " + error.message;
-    }
 
-    messages.scrollTop = messages.scrollHeight;
+        addChatMessage(
+            "Fehler: " + error.message,
+            "bot"
+        );
+    }
 }
 
 
-// =====================================
-// CREATOR DASHBOARD LADEN
-// =====================================
+// =====================================================
+// CREATOR VERIFIZIEREN
+// =====================================================
 
-async function loadCreatorDashboard() {
-
-    const userList = document.getElementById("userList");
-
-    userList.textContent = "Lade Benutzer ...";
+async function verifyCreator() {
 
     try {
 
-        const data = await apiRequest("/admin/overview");
+        const result = await request("/me", "GET");
 
-        document.getElementById("userCount").textContent =
-            data.user_count;
+        return Boolean(result.logged_in && result.is_creator);
 
-        document.getElementById("currentVersion").textContent =
-            data.settings.version;
-
-        document.getElementById("ultimateStatus").textContent =
-            data.settings.ultimate_mode ? "AKTIV" : "AUS";
-
-        document.getElementById("siteLocked").checked =
-            data.settings.site_locked;
-
-        document.getElementById("maintenance").checked =
-            data.settings.maintenance;
-
-        document.getElementById("ultimateMode").checked =
-            data.settings.ultimate_mode;
-
-        document.getElementById("announcement").value =
-            data.settings.announcement || "";
-
-        document.getElementById("versionInput").value =
-            data.settings.version;
-
-        renderUsers(data.users);
-
-        creatorMessage("Dashboard aktualisiert.", true);
-
-    } catch (error) {
-
-        userList.textContent = error.message;
-
-        creatorMessage(error.message);
+    } catch {
+        return false;
     }
 }
 
 
-// =====================================
-// BENUTZER ANZEIGEN
-// =====================================
+// =====================================================
+// CREATOR PANEL LADEN
+// =====================================================
+
+async function loadCreatorPanel() {
+
+    if (!await verifyCreator()) {
+        alert("Keine Berechtigung!");
+        return;
+    }
+
+    try {
+
+        const result = await request("/admin/overview", "POST", {});
+
+        const settings = result.settings || {};
+
+        byId("siteLocked").checked =
+            Boolean(settings.site_locked);
+
+        byId("maintenance").checked =
+            Boolean(settings.maintenance);
+
+        byId("ultimateMode").checked =
+            Boolean(settings.ultimate_mode);
+
+        byId("announcement").value =
+            settings.announcement || "";
+
+        byId("siteVersion").value =
+            settings.version || "1.0.0";
+
+        renderUsers(result.users || []);
+        renderAdminUpdates(result.updates || []);
+
+        byId("creatorMessage").textContent =
+            "Creator Panel geladen.";
+
+    } catch (error) {
+
+        byId("creatorMessage").textContent =
+            "Fehler: " + error.message;
+    }
+}
+
+
+// =====================================================
+// BENUTZERVERWALTUNG
+// =====================================================
 
 function renderUsers(users) {
 
-    const container = document.getElementById("userList");
+    const container = byId("userList");
 
-    container.replaceChildren();
+    container.innerHTML = "";
 
-    if (!users.length) {
+    byId("userCount").textContent =
+        users.length + " Benutzer";
+
+    if (users.length === 0) {
         container.textContent = "Keine Benutzer vorhanden.";
         return;
     }
@@ -310,133 +412,471 @@ function renderUsers(users) {
 
         const row = document.createElement("div");
 
-        row.className = "creator-user";
+        row.className = "user-row";
 
-        const name = document.createElement("span");
+        const name = escapeHTML(user.username);
 
-        name.textContent =
-            user.username + (user.is_banned ? " (GESPERRT)" : "");
+        const status = user.is_banned
+            ? "GESPERRT"
+            : user.is_ultimate
+                ? "ULTIMATE"
+                : "FREE";
 
-        const button = document.createElement("button");
+        row.innerHTML = `
+            <div class="user-info">
+                <strong>${name}</strong>
+                <span>${status}</span>
+            </div>
 
-        if (user.username.toLowerCase() === "creator") {
+            <div class="user-actions">
 
-            button.textContent = "CREATOR";
-            button.disabled = true;
+                <button
+                    onclick="changeUltimate(${Number(user.id)}, ${user.is_ultimate ? "false" : "true"})">
+                    ${user.is_ultimate ? "ULTIMATE ENTZIEHEN" : "ULTIMATE GEBEN"}
+                </button>
 
-        } else {
+                <button
+                    onclick="changeUserStatus(${Number(user.id)}, ${user.is_banned ? "false" : "true"})">
+                    ${user.is_banned ? "FREIGEBEN" : "SPERREN"}
+                </button>
 
-            button.textContent = user.is_banned
-                ? "ENTSPERREN"
-                : "SPERREN";
-
-            button.addEventListener("click", () => {
-                changeUserStatus(
-                    user.id,
-                    user.is_banned ? "unban" : "ban"
-                );
-            });
-        }
-
-        row.appendChild(name);
-        row.appendChild(button);
+            </div>
+        `;
 
         container.appendChild(row);
     });
 }
 
 
-// =====================================
-// BENUTZER SPERREN / ENTSPERREN
-// =====================================
+// =====================================================
+// ULTIMATE VERGEBEN / ENTZIEHEN
+// =====================================================
 
-async function changeUserStatus(userId, action) {
+async function changeUltimate(userId, enable) {
+
+    if (!await verifyCreator()) {
+        alert("Keine Berechtigung!");
+        return;
+    }
+
+    const action = enable ? "enable" : "disable";
 
     try {
 
-        await apiRequest("/admin/user-action", {
+        await request("/admin/ultimate", "POST", {
             user_id: userId,
-            action: action
+            action
         });
 
-        await loadCreatorDashboard();
+        byId("creatorMessage").textContent =
+            enable
+                ? "Ultimate wurde vergeben."
+                : "Ultimate wurde entzogen.";
+
+        await loadCreatorPanel();
 
     } catch (error) {
 
-        creatorMessage(error.message);
+        byId("creatorMessage").textContent =
+            "Fehler: " + error.message;
     }
 }
 
 
-// =====================================
-// EINSTELLUNGEN SPEICHERN
-// =====================================
+// =====================================================
+// BENUTZER SPERREN / FREIGEBEN
+// =====================================================
+
+async function changeUserStatus(userId, banned) {
+
+    if (!await verifyCreator()) {
+        alert("Keine Berechtigung!");
+        return;
+    }
+
+    try {
+
+        await request("/admin/user-action", "POST", {
+            user_id: userId,
+            action: banned ? "ban" : "unban"
+        });
+
+        await loadCreatorPanel();
+
+    } catch (error) {
+
+        byId("creatorMessage").textContent =
+            "Fehler: " + error.message;
+    }
+}
+
+
+// =====================================================
+// CREATOR EINSTELLUNGEN SPEICHERN
+// =====================================================
 
 async function saveCreatorSettings() {
 
+    if (!await verifyCreator()) {
+        alert("Keine Berechtigung!");
+        return;
+    }
+
     const settings = {
 
-        site_locked:
-            document.getElementById("siteLocked").checked,
+        site_locked: byId("siteLocked").checked,
 
-        maintenance:
-            document.getElementById("maintenance").checked,
+        maintenance: byId("maintenance").checked,
 
-        ultimate_mode:
-            document.getElementById("ultimateMode").checked,
+        ultimate_mode: byId("ultimateMode").checked,
 
-        announcement:
-            document.getElementById("announcement").value,
+        announcement: byId("announcement").value,
 
-        version:
-            document.getElementById("versionInput").value.trim()
+        version: byId("siteVersion").value
+
     };
 
     try {
 
-        await apiRequest("/admin/settings", settings);
+        await request("/admin/settings", "POST", settings);
 
-        creatorMessage("Einstellungen gespeichert!", true);
+        byId("creatorMessage").textContent =
+            "Einstellungen gespeichert!";
 
-        await loadCreatorDashboard();
+        loadPublicStatus();
 
     } catch (error) {
 
-        creatorMessage(error.message);
+        byId("creatorMessage").textContent =
+            "Fehler: " + error.message;
     }
 }
 
 
-// =====================================
-// CREATOR MELDUNGEN
-// =====================================
+// =====================================================
+// UPDATE CENTER - ÖFFENTLICHE UPDATES
+// =====================================================
 
-function creatorMessage(text, success = false) {
+async function loadUpdates() {
 
-    const element = document.getElementById("creatorMessage");
+    const container = byId("updatesList");
 
-    element.textContent = text;
+    if (!container) return;
 
-    element.style.color = success
-        ? "#80eea7"
-        : "#ff7777";
+    try {
+
+        const result = await request("/updates", "GET");
+
+        const updates = result.updates || [];
+
+        container.innerHTML = "";
+
+        if (updates.length === 0) {
+
+            container.innerHTML = `
+                <div class="feature-card">
+                    <h3>KEINE UPDATES</h3>
+                    <p>Aktuell sind keine Updates veröffentlicht.</p>
+                </div>
+            `;
+
+            return;
+        }
+
+        updates.forEach(update => {
+
+            const card = document.createElement("div");
+
+            card.className = "feature-card";
+
+            card.innerHTML = `
+                <h3>VERSION ${escapeHTML(update.version)}</h3>
+
+                <p>${escapeHTML(update.description)}</p>
+
+                <p>
+                    Datei: ${escapeHTML(update.filename)}
+                </p>
+
+                <a
+                    class="download-button"
+                    href="/downloads/${Number(update.id)}">
+                    UPDATE HERUNTERLADEN
+                </a>
+            `;
+
+            container.appendChild(card);
+        });
+
+    } catch (error) {
+
+        container.innerHTML = `
+            <div class="feature-card">
+                <h3>UPDATE CENTER</h3>
+                <p>${escapeHTML(error.message)}</p>
+            </div>
+        `;
+    }
 }
 
 
-// =====================================
-// START
-// =====================================
+// =====================================================
+// UPDATE HOCHLADEN
+// =====================================================
+
+async function uploadUpdate() {
+
+    if (!await verifyCreator()) {
+        alert("Keine Berechtigung!");
+        return;
+    }
+
+    const fileInput = byId("updateFile");
+    const version = byId("updateVersion").value.trim();
+    const description = byId("updateDescription").value.trim();
+
+    if (!version) {
+        byId("uploadMessage").textContent =
+            "Bitte eine Versionsnummer eingeben.";
+        return;
+    }
+
+    if (!fileInput.files.length) {
+        byId("uploadMessage").textContent =
+            "Bitte eine EXE- oder ZIP-Datei auswählen.";
+        return;
+    }
+
+    const file = fileInput.files[0];
+
+    const allowed = [".exe", ".zip"];
+
+    const extension = file.name
+        .substring(file.name.lastIndexOf("."))
+        .toLowerCase();
+
+    if (!allowed.includes(extension)) {
+        byId("uploadMessage").textContent =
+            "Nur EXE- und ZIP-Dateien sind erlaubt.";
+        return;
+    }
+
+    if (file.size > 100 * 1024 * 1024) {
+        byId("uploadMessage").textContent =
+            "Die Datei darf maximal 100 MB groß sein.";
+        return;
+    }
+
+    const formData = new FormData();
+
+    formData.append("file", file);
+    formData.append("version", version);
+    formData.append("description", description);
+
+    const button = byId("uploadUpdateButton");
+
+    button.disabled = true;
+
+    byId("uploadMessage").textContent =
+        "Update wird hochgeladen...";
+
+    try {
+
+        const response = await fetch(API + "/admin/upload", {
+            method: "POST",
+            credentials: "same-origin",
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || result.success === false) {
+            throw new Error(result.error || "Upload fehlgeschlagen.");
+        }
+
+        byId("uploadMessage").textContent =
+            "Update erfolgreich veröffentlicht!";
+
+        byId("updateFile").value = "";
+        byId("updateVersion").value = "";
+        byId("updateDescription").value = "";
+
+        await loadCreatorPanel();
+        await loadUpdates();
+
+    } catch (error) {
+
+        byId("uploadMessage").textContent =
+            "Fehler: " + error.message;
+
+    } finally {
+
+        button.disabled = false;
+    }
+}
+
+
+// =====================================================
+// CREATOR UPDATE LISTE
+// =====================================================
+
+function renderAdminUpdates(updates) {
+
+    const container = byId("adminUpdatesList");
+
+    container.innerHTML = "";
+
+    if (updates.length === 0) {
+        container.textContent = "Noch keine Updates veröffentlicht.";
+        return;
+    }
+
+    updates.forEach(update => {
+
+        const item = document.createElement("div");
+
+        item.className = "update-admin-item";
+
+        item.innerHTML = `
+            <div>
+                <strong>Version ${escapeHTML(update.version)}</strong>
+
+                <p>${escapeHTML(update.filename)}</p>
+
+                <small>${escapeHTML(update.description)}</small>
+            </div>
+
+            <button onclick="deleteUpdate(${Number(update.id)})">
+                LÖSCHEN
+            </button>
+        `;
+
+        container.appendChild(item);
+    });
+}
+
+
+// =====================================================
+// UPDATE LÖSCHEN
+// =====================================================
+
+async function deleteUpdate(updateId) {
+
+    if (!await verifyCreator()) {
+        alert("Keine Berechtigung!");
+        return;
+    }
+
+    if (!confirm("Möchtest du dieses Update wirklich löschen?")) {
+        return;
+    }
+
+    try {
+
+        await request("/admin/delete-update", "POST", {
+            id: updateId
+        });
+
+        byId("creatorMessage").textContent =
+            "Update gelöscht.";
+
+        await loadCreatorPanel();
+        await loadUpdates();
+
+    } catch (error) {
+
+        byId("creatorMessage").textContent =
+            "Fehler: " + error.message;
+    }
+}
+
+
+// =====================================================
+// WEBSITE STATUS
+// =====================================================
+
+async function loadPublicStatus() {
+
+    try {
+
+        const result = await request("/public-status", "GET");
+
+        const notice = byId("siteNotice");
+
+        if (!notice) return;
+
+        let messages = [];
+
+        if (result.maintenance) {
+            messages.push("Wartungsmodus aktiv.");
+        }
+
+        if (result.site_locked) {
+            messages.push("Die Website ist gesperrt.");
+        }
+
+        if (result.announcement) {
+            messages.push(result.announcement);
+        }
+
+        if (messages.length > 0) {
+
+            notice.textContent = messages.join(" | ");
+            notice.classList.remove("hidden");
+
+        } else {
+
+            notice.classList.add("hidden");
+        }
+
+    } catch (error) {
+
+        console.error("Website-Status:", error);
+    }
+}
+
+
+// =====================================================
+// TASTATUREINGABE
+// =====================================================
 
 document.addEventListener("DOMContentLoaded", () => {
 
-    document.getElementById("chatInput")
-        .addEventListener("keydown", event => {
+    if (byId("creatorPanel")) {
+        byId("creatorPanel").classList.add("hidden");
+    }
+
+    if (byId("dashboard")) {
+        byId("dashboard").classList.add("hidden");
+    }
+
+    if (byId("loginModal")) {
+        byId("loginModal").classList.add("hidden");
+    }
+
+    if (byId("chatInput")) {
+
+        byId("chatInput").addEventListener("keydown", event => {
 
             if (event.key === "Enter") {
                 sendChat();
             }
 
         });
+    }
 
+    if (byId("password")) {
+
+        byId("password").addEventListener("keydown", event => {
+
+            if (event.key === "Enter") {
+                login();
+            }
+
+        });
+    }
+
+    loadPublicStatus();
     checkLogin();
+
 });
