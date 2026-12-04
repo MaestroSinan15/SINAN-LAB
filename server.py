@@ -69,7 +69,8 @@ def setup_database():
                 username TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
                 salt TEXT NOT NULL,
-                is_banned INTEGER NOT NULL DEFAULT 0
+                is_banned INTEGER NOT NULL DEFAULT 0,
+                is_ultimate INTEGER NOT NULL DEFAULT 0
             )
         """)
 
@@ -84,6 +85,12 @@ def setup_database():
                 ADD COLUMN is_banned INTEGER NOT NULL DEFAULT 0
             """)
 
+        if "is_ultimate" not in columns:
+            db.execute("""
+                ALTER TABLE users
+                ADD COLUMN is_ultimate INTEGER NOT NULL DEFAULT 0
+            """)
+
         db.execute("""
             CREATE TABLE IF NOT EXISTS settings (
                 key TEXT PRIMARY KEY,
@@ -94,7 +101,8 @@ def setup_database():
         defaults = {
             "site_locked": "false",
             "maintenance": "false",
-            "ultimate_mode": "false",
+            "free_mode": "true",
+            "ultimate_mode": "true",
             "announcement": "",
             "version": "1.0.0"
         }
@@ -105,7 +113,8 @@ def setup_database():
                 VALUES (?, ?)
             """, (key, value))
 
-        # Creator nur beim ersten Start anlegen.
+        # Creator beim ersten Start anlegen.
+
         if CREATOR_PASSWORD:
 
             existing = db.execute("""
@@ -119,8 +128,8 @@ def setup_database():
 
                 db.execute("""
                     INSERT INTO users
-                    (username, password_hash, salt, is_banned)
-                    VALUES (?, ?, ?, 0)
+                    (username, password_hash, salt)
+                    VALUES (?, ?, ?)
                 """, (
                     CREATOR_USERNAME,
                     hash_password(CREATOR_PASSWORD, salt),
@@ -174,6 +183,7 @@ def public_settings():
     return {
         "site_locked": setting_enabled("site_locked"),
         "maintenance": setting_enabled("maintenance"),
+        "free_mode": setting_enabled("free_mode"),
         "ultimate_mode": setting_enabled("ultimate_mode"),
         "announcement": get_setting("announcement"),
         "version": get_setting("version", "1.0.0")
@@ -358,6 +368,15 @@ class SinanServer(BaseHTTPRequestHandler):
 
         return True
 
+    def get_user(self, username):
+
+        with connect_db() as db:
+            return db.execute("""
+                SELECT id, username, is_banned, is_ultimate
+                FROM users
+                WHERE username = ? COLLATE NOCASE
+            """, (username,)).fetchone()
+
     def create_cookie(self, session_id):
 
         secure = "; Secure" if os.environ.get("RENDER") else ""
@@ -390,14 +409,25 @@ class SinanServer(BaseHTTPRequestHandler):
         if path == "/api/me":
 
             username = self.get_session()
+            user = self.get_user(username) if username else None
 
             self.send_json({
-                "logged_in": bool(username),
+                "logged_in": bool(user),
                 "username": username,
                 "is_creator": bool(
                     username
                     and username.casefold() == CREATOR_USERNAME
-                )
+                ),
+                "is_ultimate": bool(
+                    user and user["is_ultimate"]
+                ),
+                "plan": (
+                    "Creator" if username
+                    and username.casefold() == CREATOR_USERNAME
+                    else "Ultimate" if user and user["is_ultimate"]
+                    else "Free" if user else None
+                ),
+                "settings": public_settings()
             })
             return
 
@@ -483,7 +513,8 @@ class SinanServer(BaseHTTPRequestHandler):
                 "/api/chat": self.chat,
                 "/api/admin/overview": self.admin_overview,
                 "/api/admin/user-action": self.admin_user_action,
-                "/api/admin/settings": self.admin_settings
+                "/api/admin/settings": self.admin_settings,
+                "/api/admin/ultimate": self.admin_ultimate
             }
 
             handler = routes.get(path)
@@ -543,7 +574,6 @@ class SinanServer(BaseHTTPRequestHandler):
             return
 
         salt = secrets.token_hex(16)
-
         password_hash = hash_password(password, salt)
 
         try:
@@ -571,7 +601,8 @@ class SinanServer(BaseHTTPRequestHandler):
 
         self.send_json({
             "success": True,
-            "username": username
+            "username": username,
+            "plan": "Free"
         }, cookie=self.create_cookie(session_id))
 
     # ======================================
@@ -586,7 +617,7 @@ class SinanServer(BaseHTTPRequestHandler):
         with connect_db() as db:
 
             user = db.execute("""
-                SELECT password_hash, salt, is_banned
+                SELECT password_hash, salt, is_banned, is_ultimate
                 FROM users
                 WHERE username = ? COLLATE NOCASE
             """, (username,)).fetchone()
@@ -630,7 +661,13 @@ class SinanServer(BaseHTTPRequestHandler):
         self.send_json({
             "success": True,
             "username": username,
-            "is_creator": is_creator
+            "is_creator": is_creator,
+            "is_ultimate": bool(user["is_ultimate"]),
+            "plan": (
+                "Creator" if is_creator
+                else "Ultimate" if user["is_ultimate"]
+                else "Free"
+            )
         }, cookie=self.create_cookie(session_id))
 
     # ======================================
@@ -654,6 +691,35 @@ class SinanServer(BaseHTTPRequestHandler):
         }, cookie=self.clear_cookie())
 
     # ======================================
+    # CHAT ACCESS
+    # ======================================
+
+    def check_chat_access(self, username):
+
+        if username.casefold() == CREATOR_USERNAME:
+            return True, None
+
+        user = self.get_user(username)
+
+        if not user:
+            return False, "Benutzer nicht gefunden."
+
+        if platform_blocked():
+            return False, "SINAN LAB ist momentan gesperrt."
+
+        if user["is_ultimate"]:
+
+            if not setting_enabled("ultimate_mode"):
+                return False, "Der Ultimate-Modus ist momentan deaktiviert."
+
+        else:
+
+            if not setting_enabled("free_mode"):
+                return False, "Der Free-Modus ist momentan deaktiviert."
+
+        return True, None
+
+    # ======================================
     # CHAT
     # ======================================
 
@@ -667,10 +733,12 @@ class SinanServer(BaseHTTPRequestHandler):
             }, 401)
             return
 
-        if platform_blocked() and not self.is_creator():
+        allowed, error = self.check_chat_access(username)
+
+        if not allowed:
             self.send_json({
-                "error": "SINAN LAB ist momentan gesperrt."
-            }, 503)
+                "error": error
+            }, 403)
             return
 
         messages = data.get("messages", [])
@@ -738,7 +806,7 @@ class SinanServer(BaseHTTPRequestHandler):
         with connect_db() as db:
 
             users = db.execute("""
-                SELECT id, username, is_banned
+                SELECT id, username, is_banned, is_ultimate
                 FROM users
                 ORDER BY id DESC
             """).fetchall()
@@ -751,6 +819,66 @@ class SinanServer(BaseHTTPRequestHandler):
             "users": [dict(user) for user in users],
             "user_count": user_count,
             "settings": public_settings()
+        })
+
+    # ======================================
+    # ULTIMATE VERGEBEN / ENTZIEHEN
+    # ======================================
+
+    def admin_ultimate(self, data):
+
+        if not self.require_creator():
+            return
+
+        try:
+            user_id = int(data.get("user_id"))
+        except (TypeError, ValueError):
+
+            self.send_json({
+                "error": "Ungültige Benutzer-ID."
+            }, 400)
+            return
+
+        action = data.get("action")
+
+        if action not in ("enable", "disable"):
+            self.send_json({
+                "error": "Ungültige Aktion."
+            }, 400)
+            return
+
+        with connect_db() as db:
+
+            user = db.execute("""
+                SELECT username FROM users WHERE id=?
+            """, (user_id,)).fetchone()
+
+            if not user:
+                self.send_json({
+                    "error": "Benutzer nicht gefunden."
+                }, 404)
+                return
+
+            if user["username"].casefold() == CREATOR_USERNAME:
+                self.send_json({
+                    "error": "Creator benötigt kein Ultimate-Upgrade."
+                }, 403)
+                return
+
+            db.execute("""
+                UPDATE users
+                SET is_ultimate=?
+                WHERE id=?
+            """, (
+                1 if action == "enable" else 0,
+                user_id
+            ))
+
+            db.commit()
+
+        self.send_json({
+            "success": True,
+            "is_ultimate": action == "enable"
         })
 
     # ======================================
@@ -828,6 +956,7 @@ class SinanServer(BaseHTTPRequestHandler):
         for key in (
             "site_locked",
             "maintenance",
+            "free_mode",
             "ultimate_mode"
         ):
 
@@ -859,7 +988,8 @@ class SinanServer(BaseHTTPRequestHandler):
                 set_setting("version", version)
 
         self.send_json({
-            "success": True
+            "success": True,
+            "settings": public_settings()
         })
 
     # ======================================
@@ -883,8 +1013,14 @@ if __name__ == "__main__":
     print("================================")
 
     print("Modell:", MODEL)
-    print("Cloudflare:", "Konfiguriert" if ACCOUNT_ID and API_TOKEN else "Fehlt")
-    print("Creator:", "Konfiguriert" if CREATOR_PASSWORD else "FEHLT")
+    print(
+        "Cloudflare:",
+        "Konfiguriert" if ACCOUNT_ID and API_TOKEN else "Fehlt"
+    )
+    print(
+        "Creator:",
+        "Konfiguriert" if CREATOR_PASSWORD else "FEHLT"
+    )
     print("Port:", PORT)
 
     server = ThreadingHTTPServer(
