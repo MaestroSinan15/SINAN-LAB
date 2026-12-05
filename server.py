@@ -1,4 +1,3 @@
-?variant="document" title="SINAN LAB ULTRA – server.py" id="62841"
 ```python
 import os
 import json
