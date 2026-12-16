@@ -1,86 +1,86 @@
-                    INSERT INTO updates
-                    (filename, storage_name, version, description,
-                     file_size, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?)
-                """, (
-                    filename,
-                    storage_name,
-                    version,
-                    description,
-                    len(file_data),
-                    utc_now()
-                ))
+            ).fetchone()
 
-            set_setting("version", version)
-
-        except Exception as error:
-            try:
-                target.unlink(missing_ok=True)
-            except OSError:
-                pass
-
-            print("[UPLOAD ERROR]", repr(error))
-            self.send_json(500, {
+        if not row:
+            self.send_json(404, {
                 "success": False,
-                "error": "Update konnte nicht gespeichert werden."
+                "error": "Update nicht gefunden."
             })
             return
 
-        self.send_json(201, {
-            "success": True,
-            "message": "Update erfolgreich veröffentlicht."
-        })
+        self.send_update_file(row)
+
+    def send_update_file(self, row):
+        try:
+            target = safe_update_path(row["storage_name"])
+            if not target.is_file():
+                raise FileNotFoundError
+            data = target.read_bytes()
+        except (OSError, ValueError):
+            self.send_json(404, {
+                "success": False,
+                "error": "Update-Datei wurde nicht gefunden."
+            })
+            return
+
+        filename = row["filename"].replace('"', "")
+        self.send_response(200)
+        self.send_header(
+            "Content-Type", "application/octet-stream"
+        )
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header(
+            "Content-Disposition",
+            f'attachment; filename="{filename}"'
+        )
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(data)
 
     # --------------------------------------------------------
-    # CREATOR: UPDATE LÖSCHEN
+    # STATISCHE WEBSITE-DATEIEN
     # --------------------------------------------------------
 
-    def handle_admin_delete_update(self, data):
-        if not require_creator(self):
+    def serve_static(self, url_path, head_only=False):
+        if url_path in ("", "/"):
+            url_path = "/index.html"
+
+        relative = unquote(url_path).lstrip("/")
+        target = (BASE_DIR / relative).resolve()
+
+        if BASE_DIR.resolve() not in target.parents and target != BASE_DIR.resolve():
+            self.send_error(403)
+            return
+
+        if not target.is_file():
+            self.send_error(404, "Datei nicht gefunden")
             return
 
         try:
-            update_id = int(data.get("id"))
-        except (TypeError, ValueError):
-            self.send_json(400, {
-                "success": False,
-                "error": "Ungültige Update-ID."
-            })
+            data = target.read_bytes()
+        except OSError:
+            self.send_error(500, "Datei konnte nicht gelesen werden")
             return
 
-        with connect_db() as db:
-            row = db.execute(
-                "SELECT * FROM updates WHERE id = ?",
-                (update_id,)
-            ).fetchone()
+        content_type, _ = guess_type(str(target))
+        if not content_type:
+            content_type = "application/octet-stream"
+        if content_type.startswith("text/") or content_type in (
+            "application/javascript", "application/json"
+        ):
+            content_type += "; charset=utf-8"
 
-            if not row:
-                self.send_json(404, {
-                    "success": False,
-                    "error": "Update nicht gefunden."
-                })
-                return
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
 
-            db.execute(
-                "DELETE FROM updates WHERE id = ?",
-                (update_id,)
-            )
-
-        target = (UPLOAD_DIR / row["storage_name"]).resolve()
-        if UPLOAD_DIR.resolve() in target.parents:
-            try:
-                target.unlink(missing_ok=True)
-            except OSError as error:
-                print("[DELETE FILE]", repr(error))
-
-        self.send_json(200, {
-            "success": True,
-            "message": "Update gelöscht."
-        })
+        if not head_only:
+            self.wfile.write(data)
 
 
 # ------------------------------------------------------------
-# START
+# SERVER STARTEN
 # ------------------------------------------------------------
 
 def main():
@@ -95,6 +95,7 @@ def main():
     print(f"Server läuft auf {HOST}:{PORT}")
     print(f"Datenbank: {DATABASE}")
     print(f"Update-Ordner: {UPLOAD_DIR}")
+    print(f"Creator-Benutzername: {CREATOR_USERNAME}")
     print(f"Ollama URL: {OLLAMA_URL}")
     print(f"Ollama Modell: {OLLAMA_MODEL}")
     print("==============================================")
