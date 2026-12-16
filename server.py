@@ -1,96 +1,111 @@
-import os
-import json
-import sqlite3
-import hashlib
-import secrets
-import urllib.request
-import urllib.error
-import re
+                    INSERT INTO updates
+                    (filename, storage_name, version, description,
+                     file_size, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                """, (
+                    filename,
+                    storage_name,
+                    version,
+                    description,
+                    len(file_data),
+                    utc_now()
+                ))
 
-from pathlib import Path
-from datetime import datetime, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from http.cookies import SimpleCookie
-from urllib.parse import urlparse, unquote
-from email.parser import BytesParser
-from email.policy import default
-from urllib.parse import quote
+            set_setting("version", version)
 
+        except Exception as error:
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                pass
 
-# ==========================================
-# SINAN LAB ULTRA
-# ==========================================
+            print("[UPLOAD ERROR]", repr(error))
+            self.send_json(500, {
+                "success": False,
+                "error": "Update konnte nicht gespeichert werden."
+            })
+            return
 
-BASE_DIR = Path(__file__).resolve().parent
-DATABASE = BASE_DIR / "sinan_lab.db"
-UPLOAD_DIR = BASE_DIR / "updates"
+        self.send_json(201, {
+            "success": True,
+            "message": "Update erfolgreich veröffentlicht."
+        })
 
-UPLOAD_DIR.mkdir(exist_ok=True)
+    # --------------------------------------------------------
+    # CREATOR: UPDATE LÖSCHEN
+    # --------------------------------------------------------
 
-HOST = "0.0.0.0"
-PORT = int(os.environ.get("PORT", "8765"))
+    def handle_admin_delete_update(self, data):
+        if not require_creator(self):
+            return
 
-OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
-OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:3b")
+        try:
+            update_id = int(data.get("id"))
+        except (TypeError, ValueError):
+            self.send_json(400, {
+                "success": False,
+                "error": "Ungültige Update-ID."
+            })
+            return
 
-CREATOR_USERNAME = "creator"
-CREATOR_PASSWORD = os.environ.get("CREATOR_PASSWORD", "")
+        with connect_db() as db:
+            row = db.execute(
+                "SELECT * FROM updates WHERE id = ?",
+                (update_id,)
+            ).fetchone()
 
-MAX_UPLOAD_SIZE = 100 * 1024 * 1024
+            if not row:
+                self.send_json(404, {
+                    "success": False,
+                    "error": "Update nicht gefunden."
+                })
+                return
 
-sessions = {}
-
-
-# ==========================================
-# DATABASE
-# ==========================================
-
-def connect_db():
-    db = sqlite3.connect(DATABASE, timeout=20)
-    db.row_factory = sqlite3.Row
-    return db
-
-
-def hash_password(password, salt):
-    return hashlib.pbkdf2_hmac(
-        "sha256",
-        password.encode("utf-8"),
-        salt.encode("utf-8"),
-        200000
-    ).hex()
-
-
-def setup_database():
-    with connect_db() as db:
-
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS users (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                username TEXT UNIQUE NOT NULL,
-                password_hash TEXT NOT NULL,
-                salt TEXT NOT NULL
+            db.execute(
+                "DELETE FROM updates WHERE id = ?",
+                (update_id,)
             )
-        """)
 
-        columns = {
-            row["name"]
-            for row in db.execute("PRAGMA table_info(users)")
-        }
+        target = (UPLOAD_DIR / row["storage_name"]).resolve()
+        if UPLOAD_DIR.resolve() in target.parents:
+            try:
+                target.unlink(missing_ok=True)
+            except OSError as error:
+                print("[DELETE FILE]", repr(error))
 
-        if "is_banned" not in columns:
-            db.execute("""
-                ALTER TABLE users
-                ADD COLUMN is_banned INTEGER NOT NULL DEFAULT 0
-            """)
+        self.send_json(200, {
+            "success": True,
+            "message": "Update gelöscht."
+        })
 
-        if "is_ultimate" not in columns:
-            db.execute("""
-                ALTER TABLE users
-                ADD COLUMN is_ultimate INTEGER NOT NULL DEFAULT 0
-            """)
 
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS settings (
-                key TEXT PRIMARY KEY,
-                value TEXT NOT NULL
-            )
+# ------------------------------------------------------------
+# START
+# ------------------------------------------------------------
+
+def main():
+    setup_database()
+
+    server = ThreadingHTTPServer((HOST, PORT), SinanLabHandler)
+    server.daemon_threads = True
+
+    print("==============================================")
+    print(" SINAN LAB ULTRA SERVER")
+    print("==============================================")
+    print(f"Server läuft auf {HOST}:{PORT}")
+    print(f"Datenbank: {DATABASE}")
+    print(f"Update-Ordner: {UPLOAD_DIR}")
+    print(f"Ollama URL: {OLLAMA_URL}")
+    print(f"Ollama Modell: {OLLAMA_MODEL}")
+    print("==============================================")
+
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nServer wird beendet...")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
