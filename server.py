@@ -88,9 +88,9 @@ def setup_database():
                 ALTER TABLE users
                 ADD COLUMN is_ultimate INTEGER NOT NULL DEFAULT 0
             """)
-
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS settings (
-                key TEXT PRIMARY KEY,
-                value TEXT NOT NULL
-            )
+db.execute("""
+    CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    )
+""")
